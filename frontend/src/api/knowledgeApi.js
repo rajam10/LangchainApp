@@ -37,3 +37,67 @@ export const askQuestion = (question) => {
     question,
   });
 };
+
+// export const runAgent = (message) => {
+//   return api.post("/agent/run", {
+//     message,
+//   });
+// };
+
+export const runAgent = async (message) => {
+  const response = await api.post("/agent/run", {
+    message,
+  });
+
+  return response.data;
+};
+
+
+
+export const streamAgent = async (message, onChunk) => {
+  const response = await fetch(
+    `${import.meta.env.VITE_API_BASE_URL}/agent/stream`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ message }),
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Unable to connect to the AI Agent.");
+  }
+
+  if (!response.body) {
+    throw new Error("Streaming is not supported by this response.");
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      const chunk = decoder.decode(value, {
+        stream: true,
+      });
+
+      if (chunk) {
+        onChunk(chunk);
+      }
+    }
+
+    const remaining = decoder.decode();
+
+    if (remaining) {
+      onChunk(remaining);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+};

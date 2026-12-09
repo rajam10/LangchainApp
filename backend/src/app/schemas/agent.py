@@ -1,0 +1,26 @@
+
+from typing import List, Literal
+from pydantic import BaseModel, Field
+
+
+class AgentRequest(BaseModel):
+    message: str = Field(
+        min_length=1,
+        max_length=5000
+    )
+
+
+class AgentResponse(BaseModel):
+    message: str
+    intent: Literal[
+        "knowledge_search",
+        "calculation",
+        "task_creation",
+        "task_listing",
+        "general"
+    ]
+    requires_tool: bool
+    answer: str
+    tools_used: List[str] = Field(
+        default_factory=list
+    )

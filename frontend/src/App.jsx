@@ -10,7 +10,7 @@ import Dashboard from "./pages/Dashboard";
 import Chat from "./pages/Chat";
 import KnowledgeBase from "./pages/KnowledgeBase";
 import Settings from "./pages/Settings";
-
+import Agent from "./pages/Agent";
 
 export default function App() {
 
@@ -38,6 +38,10 @@ export default function App() {
         <Route
           path="/settings"
           element={<Settings />}
+        />
+        <Route 
+          path="/agent" 
+          element={<Agent />} 
         />
 
       </Route>

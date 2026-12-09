@@ -24,6 +24,7 @@ import {
   Settings as SettingsIcon,
   Menu as MenuIcon,
   Psychology as LogoIcon,
+  SmartToy as SmartToyIcon
 } from "@mui/icons-material";
 
 import {
@@ -31,7 +32,6 @@ import {
   Outlet,
   useLocation,
 } from "react-router";
-
 
 const drawerWidth = 250;
 
@@ -56,6 +56,11 @@ const navigationItems = [
     path: "/settings",
     icon: <SettingsIcon />,
   },
+  {
+    label: "AI Agent",
+    path: "/agent",
+    icon: <SmartToyIcon />,
+  }
 ];
 
 
