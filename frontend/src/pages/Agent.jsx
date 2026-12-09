@@ -28,6 +28,9 @@ export default function Agent() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [conversationId] = useState(
+  () => crypto.randomUUID()
+);
 
 //   const handleSubmit = async (event) => {
 //     event.preventDefault();
@@ -103,7 +106,7 @@ const handleSubmit = async (event) => {
   setLoading(true);
 
   try {
-    await streamAgent(message, (chunk) => {
+    await streamAgent(message, conversationId, (chunk) => {
       setMessages((previous) => {
         const updated = [...previous];
         const lastIndex = updated.length - 1;

@@ -4,7 +4,8 @@ from fastapi import APIRouter, HTTPException
 
 from app.schemas.agent import (
     AgentRequest,
-    AgentResponse
+    AgentResponse,
+    AgentStreamRequest
 )
 
 from app.services.agent_service import run_agent
@@ -46,13 +47,29 @@ def run_agent_endpoint(request: AgentRequest):
 
 
 @router.post("/stream")
-async def stream_agent_endpoint(request: AgentRequest):
-
+async def stream_agent_endpoint(
+    request: AgentStreamRequest
+):
     return StreamingResponse(
-        stream_agent_response(request.message),
+        stream_agent_response(
+            message=request.message,
+            conversation_id=request.conversation_id
+        ),
         media_type="text/plain; charset=utf-8",
         headers={
             "Cache-Control": "no-cache",
             "X-Accel-Buffering": "no",
         }
     )
+
+# @router.post("/stream")
+# async def stream_agent_endpoint(request: AgentRequest):
+
+#     return StreamingResponse(
+#         stream_agent_response(request.message),
+#         media_type="text/plain; charset=utf-8",
+#         headers={
+#             "Cache-Control": "no-cache",
+#             "X-Accel-Buffering": "no",
+#         }
+#     )

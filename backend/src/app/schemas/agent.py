@@ -24,3 +24,14 @@ class AgentResponse(BaseModel):
     tools_used: List[str] = Field(
         default_factory=list
     )
+
+class AgentStreamRequest(BaseModel):
+    message: str = Field(
+        min_length=1,
+        max_length=5000
+    )
+
+    conversation_id: str = Field(
+        min_length=1,
+        max_length=100
+    )
