@@ -1,0 +1,26 @@
+
+React is a JavaScript library used to build
+user interfaces.
+
+React applications are built using reusable
+components.
+
+A component is an independent and reusable
+piece of UI.
+
+React uses JSX to describe UI elements.
+
+React Hooks allow functional components to
+use state and other React features.
+
+useState is a React Hook used to manage
+component state.
+
+useEffect is used to synchronize a component
+with external systems.
+
+React uses a virtual DOM and reconciliation
+to efficiently update the user interface.
+
+React applications can use React Router
+for client-side navigation.
