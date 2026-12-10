@@ -11,7 +11,8 @@ AVAILABLE_TOOL_NAMES = {
     "search_knowledge_base",
     "calculator",
     "create_task",
-    "list_tasks"
+    "list_tasks",
+    "request_task_deletion"
 }
 
 def extract_text(content):

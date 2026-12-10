@@ -6,6 +6,7 @@ from app.api.chat import router as chat_router
 from app.api.documents import router as documents_router
 from app.api.rag import router as rag_router
 from app.api.agent import router as agent_router
+from app.api.approvals import router as approvals_router
 
 from app.core.config import settings
 
@@ -55,6 +56,12 @@ app.include_router(
 # Register AI Agent API
 app.include_router(
     agent_router,
+    prefix="/api/v1"
+)
+
+# Register Approval API
+app.include_router(
+    approvals_router,
     prefix="/api/v1"
 )
 

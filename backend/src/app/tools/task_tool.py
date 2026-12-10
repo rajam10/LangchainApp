@@ -1,6 +1,8 @@
 
 from datetime import datetime, timezone
 from uuid import uuid4
+from app.services.approval_service import create_approval_request
+
 
 from langchain.tools import tool
 
@@ -97,3 +99,39 @@ def list_tasks() -> str:
         )
 
     return "\n\n".join(results)
+
+@tool
+def request_task_deletion(task_id: str) -> str:
+    """
+    Request deletion of an existing task.
+
+    This tool NEVER deletes a task directly.
+    It creates a pending approval request.
+    The task is deleted only after the user approves
+    the request through the approval API.
+    """
+
+    task = next(
+        (item for item in tasks if item["task_id"] == task_id),
+        None
+    )
+
+    if task is None:
+        return "Task not found. No deletion request was created."
+
+    approval = create_approval_request(
+        action_type="delete_task",
+        payload={
+            "task_id": task_id
+        },
+        description=(
+            f"Delete task: {task['title']}"
+        )
+    )
+
+    return (
+        "Deletion approval requested successfully. "
+        f"Approval ID: {approval['approval_id']}. "
+        "The task has NOT been deleted. "
+        "It will only be deleted after user approval."
+    )

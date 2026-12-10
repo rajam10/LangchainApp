@@ -15,7 +15,8 @@ from app.tools.calculator_tool import (
 
 from app.tools.task_tool import (
     create_task,
-    list_tasks
+    list_tasks,
+    request_task_deletion
 )
 
 
@@ -23,7 +24,8 @@ tools = [
     search_knowledge_base,
     calculator,
     create_task,
-    list_tasks
+    list_tasks,
+    request_task_deletion
 ]
 
 
@@ -40,6 +42,10 @@ You can use the following tools:
 
 3. create_task
    Create a task when the user explicitly requests it.
+4. list_tasks
+   List all tasks when the user requests it.
+5. request_task_deletion
+   Request deletion of an existing task.
 
 Instructions:
 
@@ -54,6 +60,25 @@ Instructions:
 - Classify the user's intent accurately.
 - Set requires_tool to true if you used a tool.
 - Return a clear final response.
+- Use knowledge search for questions about uploaded documents.
+- Use the calculator for mathematical calculations.
+- Create tasks only when explicitly requested.
+- Never claim a task was created unless the tool confirms success.
+- Never invent information from uploaded documents.
+- If document search finds no answer, say so clearly.
+- Do not invent dates or task details.
+- Explain tool results clearly.
+- Classify the user's intent accurately.
+- Set requires_tool to true if you used a tool.
+- Return a clear final response.
+- Never delete tasks directly.
+- When the user explicitly requests task deletion,
+  identify the correct task ID.
+- Use list_tasks if you need to identify the task.
+- Use request_task_deletion to create a pending approval.
+- Never claim that a task was deleted when only an
+  approval request was created.
+- Clearly tell the user that approval is required.
 """
 
 
@@ -65,16 +90,6 @@ agent = create_agent(
         schema=AgentOutput
     )
 )
-
-
-
-
-
-
-
-
-
-
 
 
 

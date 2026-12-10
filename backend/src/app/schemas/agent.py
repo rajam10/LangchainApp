@@ -17,6 +17,7 @@ class AgentResponse(BaseModel):
         "calculation",
         "task_creation",
         "task_listing",
+        "task_deletion",
         "general"
     ]
     requires_tool: bool

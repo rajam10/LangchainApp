@@ -9,6 +9,7 @@ class AgentOutput(BaseModel):
         "calculation",
         "task_creation",
         "task_listing",
+        "task_deletion",
         "general"
     ] = Field(
         description="The user's request category"
