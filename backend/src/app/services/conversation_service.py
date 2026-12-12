@@ -4,9 +4,11 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.conversation import Conversation
 from datetime import datetime, timezone
+from uuid import uuid4
 
+
+from app.models.conversation import Conversation
 from app.models.message import Message
 
 def create_conversation(
@@ -65,23 +67,7 @@ def delete_conversation(
     return True
 
 
-
-from datetime import datetime, timezone
-from uuid import uuid4
-
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
-from app.models.conversation import Conversation
-from app.models.message import Message
-
-
-def add_message(
-    db: Session,
-    conversation_id: str,
-    role: str,
-    content: str
-):
+def add_message(db, conversation_id, role, content):
     conversation = db.get(Conversation, conversation_id)
 
     if conversation is None:
@@ -91,16 +77,52 @@ def add_message(
         id=str(uuid4()),
         conversation_id=conversation_id,
         role=role,
-        content=content
+        content=content,
     )
 
-    conversation.updated_at = datetime.now(timezone.utc)
+    # Automatically generate a title from the first user message.
+    if role == "user" and conversation.title == "New conversation":
+        title = " ".join(content.split())
+
+        if len(title) > 50:
+            title = title[:47].rstrip() + "..."
+
+        conversation.title = title
+
+    conversation.updated_at = datetime.utcnow()
 
     db.add(message)
     db.commit()
     db.refresh(message)
 
     return message
+
+
+# def add_message(
+#     db: Session,
+#     conversation_id: str,
+#     role: str,
+#     content: str
+# ):
+#     conversation = db.get(Conversation, conversation_id)
+
+#     if conversation is None:
+#         raise ValueError("Conversation not found.")
+
+#     message = Message(
+#         id=str(uuid4()),
+#         conversation_id=conversation_id,
+#         role=role,
+#         content=content
+#     )
+
+#     conversation.updated_at = datetime.now(timezone.utc)
+
+#     db.add(message)
+#     db.commit()
+#     db.refresh(message)
+
+#     return message
 
 
 def get_conversation_messages(
