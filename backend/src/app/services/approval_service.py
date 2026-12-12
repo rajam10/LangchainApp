@@ -1,178 +1,233 @@
-from datetime import datetime, timezone
-from threading import Lock
+
+from datetime import datetime
 from uuid import uuid4
 
+from sqlalchemy import select
 
-# Temporary in-memory approval storage
-approval_requests = []
+from app.db.database import SessionLocal
+from app.models.approval import ApprovalRequest
 
-approval_lock = Lock()
+
+def _approval_to_dict(approval: ApprovalRequest) -> dict:
+    """Convert a SQLAlchemy approval model into the existing API response format."""
+
+    return {
+        "approval_id": approval.id,
+        "action_type": approval.action_type,
+        "payload": approval.payload,
+        "description": approval.description,
+        "status": approval.status,
+        "created_at": approval.created_at.isoformat(),
+        "resolved_at": (
+            approval.resolved_at.isoformat()
+            if approval.resolved_at
+            else None
+        ),
+        "execution_result": approval.execution_result,
+    }
 
 
 def create_approval_request(
     action_type: str,
     payload: dict,
-    description: str
-):
-    approval = {
-        "approval_id": str(uuid4()),
-        "action_type": action_type,
-        "payload": payload,
-        "description": description,
-        "status": "pending",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "resolved_at": None,
-        "execution_result": None
-    }
+    description: str,
+) -> dict:
+    """Create and persist a new approval request."""
 
-    with approval_lock:
-        approval_requests.append(approval)
+    db = SessionLocal()
 
-    return approval
-
-
-def get_pending_approvals():
-    with approval_lock:
-        return [
-            approval.copy()
-            for approval in approval_requests
-            if approval["status"] == "pending"
-        ]
-
-
-def get_approval(approval_id: str):
-    with approval_lock:
-        for approval in approval_requests:
-            if approval["approval_id"] == approval_id:
-                return approval.copy()
-
-    return None
-
-
-def reject_approval(approval_id: str):
-    with approval_lock:
-        for approval in approval_requests:
-            if approval["approval_id"] == approval_id:
-                if approval["status"] != "pending":
-                    raise ValueError(
-                        "This approval request has already been resolved."
-                    )
-
-                approval["status"] = "rejected"
-                approval["resolved_at"] = (
-                    datetime.now(timezone.utc).isoformat()
-                )
-
-                return approval.copy()
-
-    raise ValueError("Approval request not found.")
-
-
-def approve_task_deletion(approval_id: str):
-    with approval_lock:
-        approval = next(
-            (
-                item for item in approval_requests
-                if item["approval_id"] == approval_id
-            ),
-            None
+    try:
+        approval = ApprovalRequest(
+            id=str(uuid4()),
+            action_type=action_type,
+            payload=payload,
+            description=description,
+            status="pending",
         )
+
+        db.add(approval)
+        db.commit()
+        db.refresh(approval)
+
+        return _approval_to_dict(approval)
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
+def get_pending_approvals() -> list[dict]:
+    """Return all pending approval requests."""
+
+    db = SessionLocal()
+
+    try:
+        statement = (
+            select(ApprovalRequest)
+            .where(ApprovalRequest.status == "pending")
+            .order_by(ApprovalRequest.created_at.desc())
+        )
+
+        approvals = db.scalars(statement).all()
+
+        return [_approval_to_dict(item) for item in approvals]
+
+    finally:
+        db.close()
+
+
+def get_approval(approval_id: str) -> dict | None:
+    """Retrieve an approval request by ID."""
+
+    db = SessionLocal()
+
+    try:
+        approval = db.get(ApprovalRequest, approval_id)
+
+        if approval is None:
+            return None
+
+        return _approval_to_dict(approval)
+
+    finally:
+        db.close()
+
+
+def reject_approval(approval_id: str) -> dict:
+    """Reject a pending approval request."""
+
+    db = SessionLocal()
+
+    try:
+        statement = (
+            select(ApprovalRequest)
+            .where(ApprovalRequest.id == approval_id)
+            .with_for_update()
+        )
+
+        approval = db.scalar(statement)
 
         if approval is None:
             raise ValueError("Approval request not found.")
 
-        if approval["status"] != "pending":
+        if approval.status != "pending":
             raise ValueError(
-                "This approval request has already been resolved."
+                f"Approval request is already {approval.status}."
             )
 
-        if approval["action_type"] != "delete_task":
-            raise ValueError("Unsupported approval action.")
+        approval.status = "rejected"
+        approval.resolved_at = datetime.utcnow()
+        approval.execution_result = "Request rejected by user."
 
-        task_id = approval["payload"].get("task_id")
+        db.commit()
+        db.refresh(approval)
 
-        # Import at execution time to avoid circular imports.
-        from app.tools.task_tool import tasks
+        return _approval_to_dict(approval)
 
-        task = next(
-            (item for item in tasks if item["task_id"] == task_id),
-            None
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
+def approve_task_deletion(approval_id: str) -> dict:
+    """
+    Approve and execute a supported deletion request.
+
+    Supports:
+    - delete_task
+    - delete_document
+
+    The approval is marked approved only after execution succeeds.
+    """
+
+    db = SessionLocal()
+
+    try:
+        statement = (
+            select(ApprovalRequest)
+            .where(ApprovalRequest.id == approval_id)
+            .with_for_update()
         )
 
-        if task is None:
-            raise ValueError("The requested task no longer exists.")
-
-        tasks.remove(task)
-
-        approval["status"] = "approved"
-        approval["resolved_at"] = (
-            datetime.now(timezone.utc).isoformat()
-        )
-        approval["execution_result"] = (
-            f"Task '{task['title']}' was deleted successfully."
-        )
-
-        return approval.copy()
-
-
-def approve_task_deletion(approval_id: str):
-    with approval_lock:
-        approval = next(
-            (
-                item for item in approval_requests
-                if item["approval_id"] == approval_id
-            ),
-            None
-        )
+        approval = db.scalar(statement)
 
         if approval is None:
             raise ValueError("Approval request not found.")
 
-        if approval["status"] != "pending":
+        if approval.status != "pending":
             raise ValueError(
-                "This approval request has already been resolved."
+                f"Approval request is already {approval.status}."
             )
 
-        action_type = approval["action_type"]
+        if approval.action_type == "delete_task":
+            from app.models.task import Task
 
-        # Existing task deletion
-        if action_type == "delete_task":
-            task_id = approval["payload"].get("task_id")
+            task_id = approval.payload.get("task_id")
 
-            from app.tools.task_tool import tasks
+            if not task_id:
+                raise ValueError("Task ID is missing from approval payload.")
 
-            task = next(
-                (item for item in tasks if item["task_id"] == task_id),
-                None
-            )
+            task = db.get(Task, task_id)
 
             if task is None:
-                raise ValueError("The requested task no longer exists.")
+                raise ValueError("Task no longer exists.")
 
-            tasks.remove(task)
+            task_title = task.title
+
+            db.delete(task)
 
             execution_result = (
-                f"Task '{task['title']}' was deleted successfully."
+                f"Task '{task_title}' deleted successfully."
             )
 
-        # New document deletion
-        elif action_type == "delete_document":
-            document_id = approval["payload"].get("document_id")
+        elif approval.action_type == "delete_document":
+            document_id = approval.payload.get("document_id")
 
             if not document_id:
-                raise ValueError("Document ID is missing.")
+                raise ValueError(
+                    "Document ID is missing from approval payload."
+                )
 
             from app.services.document_service import delete_document
 
             result = delete_document(document_id)
 
-            execution_result = result["message"]
+            if not result or not result.get("success"):
+                raise ValueError(
+                    (result or {}).get(
+                        "message",
+                        "Document deletion failed."
+                    )
+                )
+
+            execution_result = result.get(
+                "message",
+                "Document deleted successfully."
+            )
 
         else:
-            raise ValueError("Unsupported approval action.")
+            raise ValueError(
+                f"Unsupported approval action: {approval.action_type}"
+            )
 
-        approval["status"] = "approved"
-        approval["resolved_at"] = datetime.now(timezone.utc).isoformat()
-        approval["execution_result"] = execution_result
+        approval.status = "approved"
+        approval.resolved_at = datetime.utcnow()
+        approval.execution_result = execution_result
 
-        return approval.copy()
+        db.commit()
+        db.refresh(approval)
+
+        return _approval_to_dict(approval)
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
