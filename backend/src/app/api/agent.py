@@ -11,12 +11,17 @@ from app.schemas.agent import (
 from app.services.agent_service import run_agent
 from fastapi.responses import StreamingResponse
 from app.services.streaming_service import stream_agent_response
+from app.schemas.agent import (
+    AgentBatchRequest,
+    AgentBatchResponse
+)
 
+from app.services.batch_service import run_agent_batch
 router = APIRouter(
     prefix="/agent",
     tags=["AI Agent"]
 )
-
+logger = logging.getLogger(__name__)
 
 @router.post(
     "/run",
@@ -73,3 +78,32 @@ async def stream_agent_endpoint(
 #             "X-Accel-Buffering": "no",
 #         }
 #     )
+
+
+
+@router.post(
+    "/batch",
+    response_model=AgentBatchResponse
+)
+def execute_agent_batch(request: AgentBatchRequest):
+
+    try:
+        messages = [
+            item.message
+            for item in request.messages
+        ]
+
+        results = run_agent_batch(messages)
+
+        return AgentBatchResponse(
+            total=len(results),
+            results=results
+        )
+
+    except Exception:
+        logger.exception("Batch endpoint failed")
+
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to process the agent batch."
+        )

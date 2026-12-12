@@ -22,3 +22,7 @@ docx2txt
 pydantic
 pydantic-settings
 python-dotenv
+
+sqlalchemy
+pymysql
+alembic

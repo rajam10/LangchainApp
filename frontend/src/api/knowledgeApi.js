@@ -53,7 +53,6 @@ export const runAgent = async (message) => {
 };
 
 
-
 export const streamAgent = async (
   message,
   conversationId,
@@ -103,6 +102,30 @@ export const streamAgent = async (
   } finally {
     reader.releaseLock();
   }
+};
+
+
+
+
+export const getPendingApprovals = async () => {
+  const response = await api.get("/approvals/pending");
+  return response.data;
+};
+
+export const approveRequest = async (approvalId) => {
+  const response = await api.post(
+    `/approvals/${approvalId}/approve`
+  );
+
+  return response.data;
+};
+
+export const rejectRequest = async (approvalId) => {
+  const response = await api.post(
+    `/approvals/${approvalId}/reject`
+  );
+
+  return response.data;
 };
 
 

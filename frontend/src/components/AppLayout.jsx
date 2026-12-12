@@ -24,7 +24,8 @@ import {
   Settings as SettingsIcon,
   Menu as MenuIcon,
   Psychology as LogoIcon,
-  SmartToy as SmartToyIcon
+  SmartToy as SmartToyIcon,
+  Approval as ApprovalIcon
 } from "@mui/icons-material";
 
 import {
@@ -60,6 +61,11 @@ const navigationItems = [
     label: "AI Agent",
     path: "/agent",
     icon: <SmartToyIcon />,
+  },
+  {
+    label: "Approvals",
+    path: "/approvals",
+    icon: <ApprovalIcon />,
   }
 ];
 

@@ -19,13 +19,19 @@ from app.tools.task_tool import (
     request_task_deletion
 )
 
+from app.tools.document_tool import (
+    list_uploaded_documents,
+    request_document_deletion
+)
 
 tools = [
     search_knowledge_base,
     calculator,
     create_task,
     list_tasks,
-    request_task_deletion
+    request_task_deletion,
+    list_uploaded_documents,
+    request_document_deletion
 ]
 
 
@@ -46,6 +52,27 @@ You can use the following tools:
    List all tasks when the user requests it.
 5. request_task_deletion
    Request deletion of an existing task.
+
+6. When the user asks to list uploaded documents,
+   use list_uploaded_documents.
+
+7. When the user wants to delete a document,
+   first use list_uploaded_documents to identify
+   the correct document.
+
+8. Use request_document_deletion with the correct
+   document ID.
+
+9. Never delete a document directly.
+
+10. Never claim that a document has been deleted
+   when only an approval request has been created.
+
+11. Explain that the user must approve the request
+   through the Approval Center.
+
+12. If multiple documents have similar filenames,
+   ask the user to clarify which document they mean.
 
 Instructions:
 

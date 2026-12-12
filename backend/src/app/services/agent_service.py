@@ -12,7 +12,9 @@ AVAILABLE_TOOL_NAMES = {
     "calculator",
     "create_task",
     "list_tasks",
-    "request_task_deletion"
+    "request_task_deletion",
+    "list_uploaded_documents",
+    "request_document_deletion"
 }
 
 def extract_text(content):

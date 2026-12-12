@@ -11,6 +11,7 @@ import Chat from "./pages/Chat";
 import KnowledgeBase from "./pages/KnowledgeBase";
 import Settings from "./pages/Settings";
 import Agent from "./pages/Agent";
+import Approvals from "./pages/Approvals";
 
 export default function App() {
 
@@ -44,6 +45,10 @@ export default function App() {
           element={<Agent />} 
         />
 
+        <Route 
+          path="/approvals" 
+          element={<Approvals />} 
+        />
       </Route>
 
     </Routes>

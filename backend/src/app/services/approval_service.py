@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 from threading import Lock
 from uuid import uuid4
@@ -112,5 +111,68 @@ def approve_task_deletion(approval_id: str):
         approval["execution_result"] = (
             f"Task '{task['title']}' was deleted successfully."
         )
+
+        return approval.copy()
+
+
+def approve_task_deletion(approval_id: str):
+    with approval_lock:
+        approval = next(
+            (
+                item for item in approval_requests
+                if item["approval_id"] == approval_id
+            ),
+            None
+        )
+
+        if approval is None:
+            raise ValueError("Approval request not found.")
+
+        if approval["status"] != "pending":
+            raise ValueError(
+                "This approval request has already been resolved."
+            )
+
+        action_type = approval["action_type"]
+
+        # Existing task deletion
+        if action_type == "delete_task":
+            task_id = approval["payload"].get("task_id")
+
+            from app.tools.task_tool import tasks
+
+            task = next(
+                (item for item in tasks if item["task_id"] == task_id),
+                None
+            )
+
+            if task is None:
+                raise ValueError("The requested task no longer exists.")
+
+            tasks.remove(task)
+
+            execution_result = (
+                f"Task '{task['title']}' was deleted successfully."
+            )
+
+        # New document deletion
+        elif action_type == "delete_document":
+            document_id = approval["payload"].get("document_id")
+
+            if not document_id:
+                raise ValueError("Document ID is missing.")
+
+            from app.services.document_service import delete_document
+
+            result = delete_document(document_id)
+
+            execution_result = result["message"]
+
+        else:
+            raise ValueError("Unsupported approval action.")
+
+        approval["status"] = "approved"
+        approval["resolved_at"] = datetime.now(timezone.utc).isoformat()
+        approval["execution_result"] = execution_result
 
         return approval.copy()

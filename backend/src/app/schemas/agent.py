@@ -18,7 +18,8 @@ class AgentResponse(BaseModel):
         "task_creation",
         "task_listing",
         "task_deletion",
-        "general"
+        "document_deletion",
+        "general",
     ]
     requires_tool: bool
     answer: str
@@ -36,3 +37,27 @@ class AgentStreamRequest(BaseModel):
         min_length=1,
         max_length=100
     )
+
+
+class AgentBatchItem(BaseModel):
+    message: str = Field(
+        min_length=1,
+        max_length=5000
+    )
+
+
+class AgentBatchRequest(BaseModel):
+    messages: list[AgentBatchItem] = Field(
+        min_length=1,
+        max_length=10
+    )
+
+
+class AgentBatchResult(BaseModel):
+    message: str
+    answer: str
+
+
+class AgentBatchResponse(BaseModel):
+    total: int
+    results: list[AgentBatchResult]
