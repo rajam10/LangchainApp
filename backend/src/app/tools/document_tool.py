@@ -1,7 +1,8 @@
 
 from langchain.tools import tool
 
-from app.rag.vector_store import vector_store
+from app.db.database import SessionLocal
+from app.models.document import Document
 from app.services.approval_service import create_approval_request
 
 
@@ -14,43 +15,35 @@ def list_uploaded_documents() -> str:
     documents or wants to identify a document for deletion.
     """
 
-    result = vector_store.get(include=["metadatas"])
+    db = SessionLocal()
 
-    grouped_documents = {}
-
-    metadatas = result.get("metadatas") or []
-
-    for metadata in metadatas:
-        if not metadata:
-            continue
-
-        document_id = metadata.get("document_id")
-
-        if not document_id:
-            continue
-
-        if document_id not in grouped_documents:
-            grouped_documents[document_id] = {
-                "document_id": document_id,
-                "filename": metadata.get("source", "Unknown"),
-                "total_chunks": 0
-            }
-
-        grouped_documents[document_id]["total_chunks"] += 1
-
-    if not grouped_documents:
-        return "There are no uploaded documents."
-
-    results = []
-
-    for document in grouped_documents.values():
-        results.append(
-            f"Filename: {document['filename']}\n"
-            f"Document ID: {document['document_id']}\n"
-            f"Chunks: {document['total_chunks']}"
+    try:
+        documents = (
+            db.query(Document)
+            .order_by(Document.created_at.desc())
+            .all()
         )
 
-    return "\n\n".join(results)
+        if not documents:
+            return "There are no uploaded documents."
+
+        results = []
+
+        for document in documents:
+            results.append(
+                f"Filename: {document.filename}\n"
+                f"Document ID: {document.id}\n"
+                f"Chunks: {document.total_chunks}\n"
+                f"Status: {document.status}"
+            )
+
+        return "\n\n".join(results)
+
+    except Exception:
+        return "Unable to retrieve uploaded documents."
+
+    finally:
+        db.close()
 
 
 @tool
@@ -63,27 +56,35 @@ def request_document_deletion(document_id: str) -> str:
     The document is deleted only after the user approves it.
     """
 
-    result = vector_store.get(
-        where={"document_id": document_id},
-        include=["metadatas"]
-    )
+    db = SessionLocal()
 
-    metadatas = result.get("metadatas") or []
+    try:
+        document = db.get(Document, document_id)
 
-    if not metadatas:
-        return "Document not found. No deletion request was created."
+        if document is None:
+            return "Document not found. No deletion request was created."
 
-    filename = metadatas[0].get("source", "Unknown document")
+        filename = document.filename
 
-    approval = create_approval_request(
-        action_type="delete_document",
-        payload={"document_id": document_id},
-        description=f"Delete document: {filename}"
-    )
+    except Exception:
+        return "Unable to retrieve document details."
 
-    return (
-        "Document deletion approval requested successfully. "
-        f"Approval ID: {approval['approval_id']}. "
-        "The document has NOT been deleted. "
-        "It will only be deleted after user approval."
-    )
+    finally:
+        db.close()
+
+    try:
+        approval = create_approval_request(
+            action_type="delete_document",
+            payload={"document_id": document_id},
+            description=f"Delete document: {filename}",
+        )
+
+        return (
+            "Document deletion approval requested successfully. "
+            f"Approval ID: {approval['approval_id']}. "
+            "The document has NOT been deleted. "
+            "It will only be deleted after user approval."
+        )
+
+    except Exception:
+        return "Failed to create document deletion approval request."

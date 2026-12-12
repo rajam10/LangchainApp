@@ -1,72 +1,138 @@
 
+import logging
 from pathlib import Path
 
 from app.core.config import settings
+from app.db.database import SessionLocal
+from app.models.document import Document
 from app.rag.vector_store import vector_store
 from app.rag.ingestion import ingest_document
 
-
-ALLOWED_EXTENSIONS = {".pdf", ".txt", ".docx"}
+logger = logging.getLogger(__name__)
 
 
 def delete_document(document_id: str):
-    upload_directory = Path(settings.UPLOAD_DIR)
+    """
+    Delete a document from:
+    1. ChromaDB
+    2. Upload directory
+    3. MySQL
 
-    # Find the original uploaded file using its document ID.
-    file_path = None
+    Attempts to restore the file and ChromaDB chunks if
+    deletion fails before the MySQL record is committed.
+    """
 
-    for extension in ALLOWED_EXTENSIONS:
-        candidate = upload_directory / f"{document_id}{extension}"
+    db = SessionLocal()
 
-        if candidate.is_file():
-            file_path = candidate
-            break
-
-    # Find all ChromaDB chunks belonging to this document.
-    result = vector_store.get(
-        where={"document_id": document_id},
-        include=["metadatas"]
-    )
-
-    chunk_ids = result.get("ids") or []
-    metadatas = result.get("metadatas") or []
-
-    if file_path is None and not chunk_ids:
-        raise ValueError("Document not found.")
-
-    original_filename = (
-        metadatas[0].get("source", "Unknown document")
-        if metadatas else "Unknown document"
-    )
-
-    # Delete vector chunks first.
-    if chunk_ids:
-        vector_store.delete(ids=chunk_ids)
-
-    # Delete the original uploaded file.
     try:
-        if file_path is not None:
-            file_path.unlink()
+        # Step 1: Find document metadata in MySQL.
+        document = db.get(Document, document_id)
 
-    except Exception:
-        # Attempt to restore the vector chunks if file deletion fails.
-        if file_path is not None and file_path.exists():
+        if document is None:
+            raise ValueError("Document not found.")
+
+        original_filename = document.filename
+        stored_filename = document.stored_filename
+
+        file_path = Path(settings.UPLOAD_DIR) / stored_filename
+
+        # Keep a copy for possible restoration.
+        file_contents = (
+            file_path.read_bytes()
+            if file_path.is_file()
+            else None
+        )
+
+        # Step 2: Find document chunks in ChromaDB.
+        result = vector_store.get(
+            where={"document_id": document_id},
+            include=["metadatas"],
+        )
+
+        chunk_ids = result.get("ids") or []
+
+        if file_contents is None and not chunk_ids:
+            raise ValueError(
+                "Document file and indexed chunks were not found."
+            )
+
+        # Step 3: Delete ChromaDB chunks.
+        if chunk_ids:
+            vector_store.delete(ids=chunk_ids)
+
+        # Step 4: Delete original uploaded file.
+        try:
+            if file_path.is_file():
+                file_path.unlink()
+
+        except Exception:
+            logger.exception(
+                "Failed to delete uploaded file: %s",
+                document_id,
+            )
+
+            # Restore chunks if file deletion failed.
+            if file_contents is not None:
+                try:
+                    ingest_document(
+                        file_path=str(file_path),
+                        original_filename=original_filename,
+                        document_id=document_id,
+                    )
+                except Exception:
+                    logger.exception(
+                        "Failed to restore ChromaDB chunks: %s",
+                        document_id,
+                    )
+
+                    raise RuntimeError(
+                        "File deletion failed and vector restoration failed."
+                    )
+
+            raise
+
+        # Step 5: Delete MySQL metadata.
+        try:
+            db.delete(document)
+            db.commit()
+
+        except Exception:
+            db.rollback()
+
+            # Restore original file and vector chunks.
             try:
-                ingest_document(
-                    file_path=str(file_path),
-                    original_filename=original_filename,
-                    document_id=document_id
-                )
+                if file_contents is not None:
+                    file_path.parent.mkdir(
+                        parents=True,
+                        exist_ok=True,
+                    )
+                    file_path.write_bytes(file_contents)
+
+                    ingest_document(
+                        file_path=str(file_path),
+                        original_filename=original_filename,
+                        document_id=document_id,
+                    )
+
             except Exception:
-                raise RuntimeError(
-                    "File deletion failed and vector restoration also failed."
+                logger.exception(
+                    "Document restoration failed: %s",
+                    document_id,
                 )
 
-        raise
+                raise RuntimeError(
+                    "Database deletion failed and document restoration failed."
+                )
 
-    return {
-        "document_id": document_id,
-        "filename": original_filename,
-        "deleted_chunks": len(chunk_ids),
-        "message": "Document deleted successfully."
-    }
+            raise
+
+        return {
+            "success": True,
+            "document_id": document_id,
+            "filename": original_filename,
+            "deleted_chunks": len(chunk_ids),
+            "message": "Document deleted successfully.",
+        }
+
+    finally:
+        db.close()

@@ -1,8 +1,10 @@
+
 from app.models.user import User
 from app.models.conversation import Conversation
 from app.models.message import Message
 from app.models.task import Task
 from app.models.approval import ApprovalRequest
+from app.models.document import Document
 
 __all__ = [
     "User",
@@ -10,4 +12,5 @@ __all__ = [
     "Message",
     "Task",
     "ApprovalRequest",
+    "Document",
 ]
