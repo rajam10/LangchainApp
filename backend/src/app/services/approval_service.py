@@ -198,7 +198,7 @@ def approve_task_deletion(approval_id: str) -> dict:
 
             result = delete_document(document_id)
 
-            if not result or not result.get("success"):
+            if not result or result.get("success") is False:
                 raise ValueError(
                     (result or {}).get(
                         "message",
