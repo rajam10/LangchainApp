@@ -17,6 +17,7 @@ from app.schemas.agent import (
 )
 
 from app.services.batch_service import run_agent_batch
+
 router = APIRouter(
     prefix="/agent",
     tags=["AI Agent"]

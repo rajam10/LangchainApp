@@ -7,6 +7,7 @@ from app.api.documents import router as documents_router
 from app.api.rag import router as rag_router
 from app.api.agent import router as agent_router
 from app.api.approvals import router as approvals_router
+from app.api.conversations import router as conversations_router
 
 from app.core.config import settings
 
@@ -62,6 +63,13 @@ app.include_router(
 # Register Approval API
 app.include_router(
     approvals_router,
+    prefix="/api/v1"
+)
+
+
+# Register Conversation API
+app.include_router(
+    conversations_router,
     prefix="/api/v1"
 )
 

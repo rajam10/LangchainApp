@@ -130,6 +130,32 @@ export const rejectRequest = async (approvalId) => {
 
 
 
+export const createConversation = async (title = "New conversation") => {
+  const response = await api.post("/conversations", { title });
+  return response.data;
+};
+
+export const getConversations = async () => {
+  const response = await api.get("/conversations");
+  return response.data;
+};
+
+export const getConversation = async (conversationId) => {
+  const response = await api.get(
+    `/conversations/${conversationId}`
+  );
+  return response.data;
+};
+
+export const deleteConversation = async (conversationId) => {
+  const response = await api.delete(
+    `/conversations/${conversationId}`
+  );
+  return response.data;
+};
+
+
+
 // export const streamAgent = async (message, onChunk) => {
 //   const response = await fetch(
 //     `${import.meta.env.VITE_API_BASE_URL}/agent/stream`,
